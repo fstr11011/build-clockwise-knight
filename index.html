@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clockwise Knight — PICO-8 Dev Tutorial</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=MedievalSharp&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+  :root {
+    --bg:        #0b0f1a;
+    --surface:   #131c2e;
+    --stone:     #1e2a3a;
+    --border:    #2a3f58;
+    --parchment: #e8d5a3;
+    --dim:       #8fa3b8;
+    --gold:      #f5c842;
+    --gold-dim:  #b8931e;
+    --red:       #c0392b;
+    --green:     #27ae60;
+    --blue:      #2980b9;
+    --purple:    #8e44ad;
+    --white:     #eef2f7;
+    --code-bg:   #0d1117;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Crimson Text', Georgia, serif;
+    font-size: 18px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  /* ── HERO ─────────────────────────────────────────── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3rem 2rem;
+    background: radial-gradient(ellipse at 50% 60%, #1a2a4a 0%, #0b0f1a 70%);
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(255,255,255,.02) 32px),
+      repeating-linear-gradient(90deg, transparent, transparent 31px, rgba(255,255,255,.02) 32px);
+    pointer-events: none;
+  }
+
+  /* Rotating sword SVG */
+  .sword-wrapper {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 2rem;
+  }
+
+  .sword-halo {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(245,200,66,.25);
+    animation: halo-pulse 3s ease-in-out infinite;
+  }
+
+  .sword-svg {
+    width: 120px;
+    height: 120px;
+    animation: sword-spin 4s linear infinite;
+    transform-origin: center;
+    filter: drop-shadow(0 0 8px rgba(245,200,66,.6));
+  }
+
+  @keyframes sword-spin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  @keyframes halo-pulse {
+    0%, 100% { opacity: .4; transform: scale(1); }
+    50%       { opacity: 1;  transform: scale(1.08); }
+  }
+
+  .hero-eyebrow {
+    font-family: 'Courier New', monospace;
+    font-size: .78rem;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: .75rem;
+  }
+
+  .hero h1 {
+    font-family: 'Crimson Text', Georgia, serif;
+    font-size: clamp(2.6rem, 7vw, 5rem);
+    font-weight: 600;
+    color: var(--parchment);
+    line-height: 1.1;
+    margin-bottom: 1rem;
+    letter-spacing: .03em;
+  }
+
+  .hero h1 span { color: var(--gold); }
+
+  .hero-sub {
+    max-width: 560px;
+    color: var(--dim);
+    font-size: 1.1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .hero-badges {
+    display: flex;
+    gap: .75rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 3rem;
+  }
+
+  .badge {
+    background: var(--stone);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: .25rem .75rem;
+    font-family: 'Courier New', monospace;
+    font-size: .75rem;
+    color: var(--dim);
+    letter-spacing: .1em;
+  }
+
+  .badge.gold { border-color: var(--gold-dim); color: var(--gold); }
+  .badge.green { border-color: #27ae60; color: #2ecc71; }
+  .badge.red { border-color: var(--red); color: #e74c3c; }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .4rem;
+    color: var(--dim);
+    font-family: 'Courier New', monospace;
+    font-size: .7rem;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    animation: hint-bob 2s ease-in-out infinite;
+  }
+
+  .scroll-hint::after {
+    content: '▼';
+    font-size: .9rem;
+    color: var(--gold);
+  }
+
+  @keyframes hint-bob {
+    0%, 100% { opacity: .5; transform: translateX(-50%) translateY(0); }
+    50%       { opacity: 1;  transform: translateX(-50%) translateY(5px); }
+  }
+
+  /* ── NAV / TOC ────────────────────────────────────── */
+  .toc-strip {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(11,15,26,.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1rem;
+    overflow-x: auto;
+  }
+
+  .toc-inner {
+    display: flex;
+    gap: 0;
+    max-width: 960px;
+    margin: 0 auto;
+    white-space: nowrap;
+  }
+
+  .toc-inner a {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .85rem 1.1rem;
+    font-family: 'Courier New', monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--dim);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+  }
+
+  .toc-inner a:hover { color: var(--gold); border-color: var(--gold-dim); }
+
+  /* ── MAIN LAYOUT ──────────────────────────────────── */
+  .wrapper {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  /* ── SECTIONS ─────────────────────────────────────── */
+  .section {
+    padding: 5rem 0 3rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section:last-child { border-bottom: none; }
+
+  .section-eyebrow {
+    font-family: 'Courier New', monospace;
+    font-size: .7rem;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: .5rem;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+  }
+
+  .section-eyebrow::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    max-width: 200px;
+  }
+
+  .section h2 {
+    font-family: 'Crimson Text', Georgia, serif;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 600;
+    color: var(--parchment);
+    margin-bottom: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .section h3 {
+    font-family: 'Crimson Text', Georgia, serif;
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--parchment);
+    margin: 2.5rem 0 .75rem;
+  }
+
+  .section h3::before {
+    content: '▸ ';
+    color: var(--gold);
+  }
+
+  p { margin-bottom: 1rem; color: var(--white); }
+  p:last-child { margin-bottom: 0; }
+
+  /* ── CALLOUT BOXES ────────────────────────────────── */
+  .callout {
+    border-left: 3px solid var(--gold);
+    background: var(--stone);
+    border-radius: 0 6px 6px 0;
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    font-size: .95rem;
+  }
+
+  .callout.info  { border-color: var(--blue);   }
+  .callout.tip   { border-color: var(--green);  }
+  .callout.warn  { border-color: #e67e22;       }
+  .callout.mech  { border-color: var(--purple); }
+
+  .callout-label {
+    font-family: 'Courier New', monospace;
+    font-size: .65rem;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    margin-bottom: .4rem;
+  }
+
+  .callout.info  .callout-label { color: #5dade2; }
+  .callout.tip   .callout-label { color: #2ecc71; }
+  .callout.warn  .callout-label { color: #f39c12; }
+  .callout.mech  .callout-label { color: #bb8fce; }
+  .callout       .callout-label { color: var(--gold); }
+
+  /* ── CODE BLOCKS ──────────────────────────────────── */
+  .code-block {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 1.5rem 0;
+    font-size: .85rem;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #161b22;
+    padding: .5rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-filename {
+    font-family: 'Courier New', monospace;
+    font-size: .72rem;
+    color: var(--dim);
+    letter-spacing: .05em;
+  }
+
+  .code-lang {
+    font-family: 'Courier New', monospace;
+    font-size: .65rem;
+    color: var(--gold);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+
+  pre {
+    padding: 1.25rem 1.5rem;
+    overflow-x: auto;
+    line-height: 1.6;
+  }
+
+  code {
+    font-family: 'Courier New', monospace;
+    color: var(--parchment);
+  }
+
+  /* Syntax colors */
+  .kw  { color: #cc99cd; }  /* keywords */
+  .fn  { color: #6fc3df; }  /* functions */
+  .cm  { color: #5c6e82; font-style: italic; }  /* comments */
+  .st  { color: #a5d6a7; }  /* strings */
+  .nm  { color: #f9a825; }  /* numbers */
+  .op  { color: #80cbc4; }  /* operators/punctuation */
+  .va  { color: #ef9a9a; }  /* variables */
+
+  /* Inline code */
+  p code, li code {
+    background: var(--stone);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: .1em .35em;
+    font-size: .82em;
+    color: var(--gold);
+  }
+
+  /* ── MECHANIC DIAGRAM ─────────────────────────────── */
+  .diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    font-family: 'Courier New', monospace;
+    font-size: .8rem;
+    line-height: 1.5;
+    color: var(--dim);
+    overflow-x: auto;
+  }
+
+  .diagram .d-gold  { color: var(--gold); }
+  .diagram .d-green { color: #2ecc71; }
+  .diagram .d-red   { color: #e74c3c; }
+  .diagram .d-blue  { color: #5dade2; }
+  .diagram .d-purple{ color: #bb8fce; }
+
+  /* ── STEP CARDS ───────────────────────────────────── */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 2rem 0;
+    border-left: 2px solid var(--border);
+    padding-left: 2rem;
+    position: relative;
+  }
+
+  .step {
+    position: relative;
+    padding-bottom: 2.5rem;
+  }
+
+  .step:last-child { padding-bottom: 0; }
+
+  .step-num {
+    position: absolute;
+    left: -3rem;
+    top: .1rem;
+    width: 2rem;
+    height: 2rem;
+    background: var(--stone);
+    border: 2px solid var(--gold-dim);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Courier New', monospace;
+    font-size: .75rem;
+    font-weight: bold;
+    color: var(--gold);
+  }
+
+  .step-title {
+    font-family: 'Crimson Text', serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--parchment);
+    margin-bottom: .5rem;
+  }
+
+  /* ── ORBS / ITEMS GRID ────────────────────────────── */
+  .orbs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+
+  .orb-card {
+    background: var(--stone);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    display: flex;
+    gap: .75rem;
+    align-items: flex-start;
+  }
+
+  .orb-icon {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+
+  .orb-icon.green  { background: rgba(39,174,96,.25);  border: 2px solid #27ae60; }
+  .orb-icon.red    { background: rgba(192,57,43,.25);  border: 2px solid #c0392b; }
+  .orb-icon.blue   { background: rgba(41,128,185,.25); border: 2px solid #2980b9; }
+  .orb-icon.gold   { background: rgba(245,200,66,.15); border: 2px solid var(--gold-dim); }
+
+  .orb-name {
+    font-family: 'Courier New', monospace;
+    font-size: .75rem;
+    color: var(--gold);
+    letter-spacing: .06em;
+    margin-bottom: .2rem;
+  }
+
+  .orb-desc { font-size: .88rem; color: var(--dim); line-height: 1.4; }
+
+  /* ── PIXEL BOARD ──────────────────────────────────── */
+  .pixel-board {
+    display: inline-grid;
+    grid-template-columns: repeat(9, 28px);
+    grid-template-rows: repeat(9, 28px);
+    gap: 2px;
+    background: #080b10;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 6px;
+    margin: 1.5rem auto;
+  }
+
+  .cell {
+    width: 28px;
+    height: 28px;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    background: #111827;
+    border: 1px solid #1e2a3a;
+  }
+
+  .cell.wall   { background: #2c3e50; border-color: #34495e; }
+  .cell.floor  { background: #111827; }
+  .cell.knight { background: rgba(245,200,66,.18); border-color: var(--gold); }
+  .cell.sword  { background: rgba(245,200,66,.1);  border-color: var(--gold-dim); }
+  .cell.enemy  { background: rgba(192,57,43,.2);   border-color: var(--red); }
+  .cell.item   { background: rgba(39,174,96,.15);  border-color: #27ae60; }
+  .cell.stairs { background: rgba(138,43,226,.2);  border-color: #8e44ad; }
+
+  .board-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    margin: 2rem 0;
+  }
+
+  .board-caption {
+    font-family: 'Courier New', monospace;
+    font-size: .72rem;
+    color: var(--dim);
+    letter-spacing: .08em;
+  }
+
+  /* ── LEGEND ───────────────────────────────────────── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.25rem;
+    margin: .5rem 0 1.5rem;
+    font-family: 'Courier New', monospace;
+    font-size: .73rem;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--dim);
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    border: 1px solid;
+    flex-shrink: 0;
+  }
+
+  /* ── CONTROLS TABLE ───────────────────────────────── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: .9rem;
+  }
+
+  th {
+    background: var(--stone);
+    border: 1px solid var(--border);
+    padding: .6rem 1rem;
+    text-align: left;
+    font-family: 'Courier New', monospace;
+    font-size: .7rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  td {
+    border: 1px solid var(--border);
+    padding: .6rem 1rem;
+    color: var(--white);
+    vertical-align: top;
+  }
+
+  tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+
+  kbd {
+    background: var(--stone);
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: .1em .45em;
+    font-family: 'Courier New', monospace;
+    font-size: .78em;
+    color: var(--parchment);
+  }
+
+  /* ── XP / PROGRESSION DIAGRAM ─────────────────────── */
+  .run-loop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: 2rem 0;
+    font-family: 'Courier New', monospace;
+    font-size: .8rem;
+  }
+
+  .loop-node {
+    background: var(--stone);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .6rem 1rem;
+    color: var(--parchment);
+    text-align: center;
+    min-width: 110px;
+  }
+
+  .loop-node.gold  { border-color: var(--gold-dim); color: var(--gold); }
+  .loop-node.green { border-color: #27ae60; color: #2ecc71; }
+  .loop-node.red   { border-color: var(--red); color: #e74c3c; }
+
+  .loop-arrow {
+    color: var(--dim);
+    font-size: 1.2rem;
+  }
+
+  /* ── FOOTER ───────────────────────────────────────── */
+  footer {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--dim);
+    font-family: 'Courier New', monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    border-top: 1px solid var(--border);
+  }
+
+  footer a { color: var(--gold); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* ── UTILS ────────────────────────────────────────── */
+  ul, ol { padding-left: 1.4rem; margin-bottom: 1rem; }
+  li { margin-bottom: .35rem; color: var(--white); }
+  li strong { color: var(--parchment); }
+
+  .text-gold   { color: var(--gold); }
+  .text-green  { color: #2ecc71; }
+  .text-red    { color: #e74c3c; }
+  .text-blue   { color: #5dade2; }
+  .text-dim    { color: var(--dim); }
+  .mono        { font-family: 'Courier New', monospace; font-size: .85em; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+  @media (max-width: 600px) {
+    .orbs-grid { grid-template-columns: 1fr; }
+    .run-loop  { flex-direction: column; }
+    .loop-arrow { transform: rotate(90deg); }
+    pre { font-size: .75rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ HERO ═══════════════════════ -->
+<section class="hero">
+  <div class="sword-wrapper">
+    <div class="sword-halo"></div>
+    <svg class="sword-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Blade -->
+      <line x1="60" y1="8" x2="60" y2="78" stroke="#f5c842" stroke-width="4" stroke-linecap="round"/>
+      <!-- Tip -->
+      <polygon points="60,4 56,16 64,16" fill="#f5c842"/>
+      <!-- Guard -->
+      <rect x="44" y="76" width="32" height="6" rx="2" fill="#b8931e"/>
+      <!-- Grip -->
+      <line x1="60" y1="82" x2="60" y2="104" stroke="#8b6914" stroke-width="5" stroke-linecap="round"/>
+      <!-- Pommel -->
+      <circle cx="60" cy="108" r="5" fill="#b8931e"/>
+      <!-- Gleam -->
+      <line x1="56" y1="20" x2="54" y2="35" stroke="white" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <p class="hero-eyebrow">PICO-8 Game Dev Tutorial</p>
+  <h1>Build <span>Clockwise Knight</span></h1>
+  <p class="hero-sub">
+    A complete step-by-step guide to recreating the turn-based dungeon roguelike by benjamin_soule —
+    from the rotating sword mechanic to procedural rooms and the XP skill tree.
+  </p>
+
+  <div class="hero-badges">
+    <span class="badge gold">PICO-8 Lua</span>
+    <span class="badge green">Beginner–Intermediate</span>
+    <span class="badge">Turn-Based</span>
+    <span class="badge">Roguelike</span>
+    <span class="badge red">~400 Lines of Code</span>
+  </div>
+
+  <div class="scroll-hint">Scroll to begin</div>
+</section>
+
+<!-- ═══════════════════════ NAV ════════════════════════ -->
+<nav class="toc-strip">
+  <div class="toc-inner">
+    <a href="#s1">⚙ Setup</a>
+    <a href="#s2">🗺 Architecture</a>
+    <a href="#s3">⚔ Sword</a>
+    <a href="#s4">🏰 Dungeon</a>
+    <a href="#s5">👾 Enemies</a>
+    <a href="#s6">🔮 Orbs</a>
+    <a href="#s7">📈 XP & Skills</a>
+    <a href="#s8">🎨 Sprites</a>
+    <a href="#s9">🏁 Polish</a>
+  </div>
+</nav>
+
+<!-- ═══════════════════════ CONTENT ════════════════════ -->
+<main>
+
+<!-- ──────── SECTION 1: SETUP ──────── -->
+<section class="section" id="s1">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 01</p>
+  <h2>Project Setup & PICO-8 Basics</h2>
+
+  <p>Clockwise Knight is built in <strong>PICO-8</strong>, a fantasy console with a 128×128 pixel screen, 16 colors, and a Lua-based scripting environment. Before writing a line of code, get your environment ready.</p>
+
+  <h3>What you'll need</h3>
+  <ul>
+    <li>A copy of <strong>PICO-8</strong> (available at lexaloffle.com)</li>
+    <li>Basic familiarity with Lua (variables, tables, functions, loops)</li>
+    <li>About 4–6 hours across multiple sessions</li>
+  </ul>
+
+  <h3>Creating your cartridge</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-title">Launch PICO-8 and open the code editor</div>
+      <p>Press <kbd>Esc</kbd> to toggle between the console and editor. Type <code>save clockwise_knight.p8</code> in the console to name your cartridge.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-title">Understand the three callbacks</div>
+      <p>Every PICO-8 game runs on three functions that you must define:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">clockwise_knight.p8</span>
+          <span class="code-lang">Lua</span>
+        </div>
+        <pre><code><span class="cm">-- called once at startup</span>
+<span class="kw">function</span> <span class="fn">_init</span>()
+  <span class="cm">-- set up your game world here</span>
+<span class="kw">end</span>
+
+<span class="cm">-- called 30 times per second (or 60 with poke(0x5f30,1))</span>
+<span class="kw">function</span> <span class="fn">_update</span>()
+  <span class="cm">-- read input, run game logic</span>
+<span class="kw">end</span>
+
+<span class="cm">-- called every frame to draw the screen</span>
+<span class="kw">function</span> <span class="fn">_draw</span>()
+  <span class="fn">cls</span>(<span class="nm">0</span>)  <span class="cm">-- clear screen to black</span>
+  <span class="cm">-- draw your world here</span>
+<span class="kw">end</span></code></pre>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-title">Plan your game state as a single global table</div>
+      <p>Clockwise Knight is <strong>turn-based</strong>: nothing moves until the player acts. Store all mutable state in one table so you can snapshot it for rewinding.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">state.lua (inside your cart)</span>
+          <span class="code-lang">Lua</span>
+        </div>
+        <pre><code><span class="kw">function</span> <span class="fn">_init</span>()
+  <span class="va">gs</span> <span class="op">=</span> {}           <span class="cm">-- game state</span>
+  <span class="va">gs</span>.day     <span class="op">=</span> <span class="nm">1</span>     <span class="cm">-- run counter (your score)</span>
+  <span class="va">gs</span>.xp      <span class="op">=</span> <span class="nm">0</span>     <span class="cm">-- experience points</span>
+  <span class="va">gs</span>.floor   <span class="op">=</span> <span class="nm">1</span>     <span class="cm">-- current dungeon depth</span>
+  <span class="va">gs</span>.map     <span class="op">=</span> {}    <span class="cm">-- tile array [y][x]</span>
+  <span class="va">gs</span>.knight  <span class="op">=</span> {}    <span class="cm">-- player entity</span>
+  <span class="va">gs</span>.sword   <span class="op">=</span> {}    <span class="cm">-- sword entity (separate from knight!)</span>
+  <span class="va">gs</span>.enemies <span class="op">=</span> {}    <span class="cm">-- list of enemy entities</span>
+  <span class="va">gs</span>.items   <span class="op">=</span> {}    <span class="cm">-- items on the floor</span>
+  <span class="va">gs</span>.skills  <span class="op">=</span> {}    <span class="cm">-- unlocked/locked skill flags</span>
+  <span class="va">gs</span>.orbs    <span class="op">=</span> {     <span class="cm">-- current orb charges</span>
+    green<span class="op">=</span><span class="nm">0</span>, red<span class="op">=</span><span class="nm">0</span>, blue<span class="op">=</span><span class="nm">0</span>
+  }
+  <span class="va">gs</span>.drain   <span class="op">=</span> <span class="nm">0</span>     <span class="cm">-- exhaustion countdown</span>
+
+  <span class="fn">new_floor</span>()       <span class="cm">-- generate the first room</span>
+<span class="kw">end</span></code></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <div class="callout-label">ℹ PICO-8 tip</div>
+    PICO-8 Lua uses 1-based indexing for arrays (<code>t[1]</code> is the first element). Keep this in mind when iterating your tile map — it trips up beginners coming from other languages.
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 2: ARCHITECTURE ──────── -->
+<section class="section" id="s2">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 02</p>
+  <h2>Game Architecture: Turn-Based Flow</h2>
+
+  <p>The most important design decision in Clockwise Knight is its <strong>turn-based structure</strong>. The game only advances when the player presses a key. This makes every move deliberate and strategic.</p>
+
+  <h3>The game loop</h3>
+
+  <div class="run-loop">
+    <div class="loop-node gold">Player Input</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node">Resolve Action</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node">Enemy AI Moves</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node green">Check Win/Lose</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node">Draw Frame</div>
+  </div>
+
+  <p>Critically, <strong>enemies move only after the player acts</strong>. Projectiles from mages, however, move in real time — they're the only non-turn-based elements, which creates interesting decision pressure.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">game_loop.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">_update</span>()
+  <span class="cm">-- always update real-time elements</span>
+  <span class="fn">update_projectiles</span>()
+  <span class="fn">update_particles</span>()
+
+  <span class="cm">-- only process turn when a key is pressed</span>
+  <span class="kw">if</span> <span class="fn">player_acted</span>() <span class="kw">then</span>
+    <span class="fn">resolve_player_action</span>()
+    <span class="fn">step_enemies</span>()
+    <span class="fn">check_floor_complete</span>()
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">player_acted</span>()
+  <span class="kw">return</span>
+    <span class="fn">btnp</span>(<span class="nm">0</span>) <span class="kw">or</span>  <span class="cm">-- left</span>
+    <span class="fn">btnp</span>(<span class="nm">1</span>) <span class="kw">or</span>  <span class="cm">-- right</span>
+    <span class="fn">btnp</span>(<span class="nm">2</span>) <span class="kw">or</span>  <span class="cm">-- up</span>
+    <span class="fn">btnp</span>(<span class="nm">3</span>) <span class="kw">or</span>  <span class="cm">-- down</span>
+    <span class="fn">btnp</span>(<span class="nm">4</span>) <span class="kw">or</span>  <span class="cm">-- z/c — roll</span>
+    <span class="fn">btnp</span>(<span class="nm">5</span>)     <span class="cm">-- x/v — swing</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">resolve_player_action</span>()
+  <span class="kw">if</span> <span class="fn">btnp</span>(<span class="nm">0</span>) <span class="kw">then</span> <span class="fn">move_knight</span>(<span class="op">-</span><span class="nm">1</span>, <span class="nm">0</span>)
+  <span class="kw">elseif</span> <span class="fn">btnp</span>(<span class="nm">1</span>) <span class="kw">then</span> <span class="fn">move_knight</span>(<span class="nm">1</span>, <span class="nm">0</span>)
+  <span class="kw">elseif</span> <span class="fn">btnp</span>(<span class="nm">2</span>) <span class="kw">then</span> <span class="fn">move_knight</span>(<span class="nm">0</span>, <span class="op">-</span><span class="nm">1</span>)
+  <span class="kw">elseif</span> <span class="fn">btnp</span>(<span class="nm">3</span>) <span class="kw">then</span> <span class="fn">move_knight</span>(<span class="nm">0</span>, <span class="nm">1</span>)
+  <span class="kw">elseif</span> <span class="fn">btnp</span>(<span class="nm">5</span>) <span class="kw">then</span> <span class="fn">swing_sword</span>()
+  <span class="kw">elseif</span> <span class="fn">btnp</span>(<span class="nm">4</span>) <span class="kw">then</span> <span class="fn">roll</span>()
+  <span class="kw">end</span>
+
+  <span class="cm">-- tick down drain each turn</span>
+  <span class="kw">if</span> <span class="va">gs</span>.drain <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span>
+    <span class="va">gs</span>.drain <span class="op">-=</span> <span class="nm">1</span>
+  <span class="kw">end</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <h3>The knight and sword as separate entities</h3>
+  <p>The game's central insight is that the <strong>sword is a separate entity from the knight</strong>. It sits adjacent to the knight and rotates clockwise around them when the knight moves. This is what creates all the interesting tactical positioning.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">entities.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">init_knight</span>(start_x, start_y)
+  <span class="va">gs</span>.knight <span class="op">=</span> {
+    x<span class="op">=</span>start_x, y<span class="op">=</span>start_y,
+    hp<span class="op">=</span><span class="nm">5</span>, max_hp<span class="op">=</span><span class="nm">5</span>,
+    armor<span class="op">=</span><span class="nm">0</span>
+  }
+  <span class="cm">-- sword starts directly above the knight</span>
+  <span class="va">gs</span>.sword <span class="op">=</span> {
+    x<span class="op">=</span>start_x, y<span class="op">=</span>start_y<span class="op">-</span><span class="nm">1</span>,
+    dir<span class="op">=</span><span class="nm">0</span>  <span class="cm">-- 0=up,1=right,2=down,3=left</span>
+  }
+<span class="kw">end</span>
+
+<span class="cm">-- offset table: sword position relative to knight</span>
+<span class="va">dir_offset</span> <span class="op">=</span> {
+  [<span class="nm">0</span>] <span class="op">=</span> { <span class="nm">0</span>,<span class="op">-</span><span class="nm">1</span>},  <span class="cm">-- up</span>
+  [<span class="nm">1</span>] <span class="op">=</span> { <span class="nm">1</span>, <span class="nm">0</span>},  <span class="cm">-- right</span>
+  [<span class="nm">2</span>] <span class="op">=</span> { <span class="nm">0</span>, <span class="nm">1</span>},  <span class="cm">-- down</span>
+  [<span class="nm">3</span>] <span class="op">=</span> {<span class="op">-</span><span class="nm">1</span>, <span class="nm">0</span>},  <span class="cm">-- left</span>
+}</code></pre>
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 3: SWORD ──────── -->
+<section class="section" id="s3">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 03</p>
+  <h2>The Clockwise Sword Mechanic</h2>
+
+  <p>This is the heart of the game. When the knight moves, the sword rotates clockwise around them. When the knight swings, the sword sweeps 180° in a clockwise arc.</p>
+
+  <h3>Movement and rotation</h3>
+
+  <div class="board-wrap">
+    <div class="pixel-board" id="board-move">
+      <!-- Row 0 -->
+      <div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div>
+      <!-- Row 1 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell wall"></div>
+      <!-- Row 2 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell sword">⚔</div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell wall"></div>
+      <!-- Row 3 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell knight">🛡</div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell wall"></div>
+      <!-- Row 4 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell wall"></div>
+      <!-- Row 5 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell enemy">👾</div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell wall"></div>
+      <!-- Row 6 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell wall"></div>
+      <!-- Row 7 -->
+      <div class="cell wall"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell floor"></div><div class="cell item">💎</div><div class="cell floor"></div><div class="cell stairs">▼</div><div class="cell wall"></div>
+      <!-- Row 8 -->
+      <div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div><div class="cell wall"></div>
+    </div>
+    <p class="board-caption">Before move — sword ⚔ is above knight 🛡 (facing UP)</p>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#2c3e50;border-color:#34495e"></div>Wall</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(245,200,66,.18);border-color:#f5c842"></div>Knight 🛡</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(245,200,66,.1);border-color:#b8931e"></div>Sword ⚔</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(192,57,43,.2);border-color:#c0392b"></div>Enemy 👾</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(39,174,96,.15);border-color:#27ae60"></div>Item 💎</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(138,43,226,.2);border-color:#8e44ad"></div>Stairs ▼</div>
+  </div>
+
+  <div class="callout mech">
+    <div class="callout-label">🗡 Core Mechanic</div>
+    When the knight moves <strong>right</strong>, the sword rotates clockwise by 90°: up→right, right→down, down→left, left→up. The sword always ends up adjacent to the knight in its new facing direction.
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">movement.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">move_knight</span>(dx, dy)
+  <span class="kw">local</span> <span class="va">nx</span> <span class="op">=</span> <span class="va">gs</span>.knight.x <span class="op">+</span> dx
+  <span class="kw">local</span> <span class="va">ny</span> <span class="op">=</span> <span class="va">gs</span>.knight.y <span class="op">+</span> dy
+
+  <span class="cm">-- blocked by wall?</span>
+  <span class="kw">if</span> <span class="fn">is_wall</span>(nx, ny) <span class="kw">then</span> <span class="kw">return</span> <span class="kw">end</span>
+
+  <span class="cm">-- blocked by enemy? bump-attack instead</span>
+  <span class="kw">local</span> <span class="va">e</span> <span class="op">=</span> <span class="fn">enemy_at</span>(nx, ny)
+  <span class="kw">if</span> <span class="va">e</span> <span class="kw">then</span>
+    <span class="fn">bump_damage</span>(<span class="va">e</span>)  <span class="cm">-- headbutt does 1 dmg</span>
+    <span class="kw">return</span>
+  <span class="kw">end</span>
+
+  <span class="cm">-- move knight</span>
+  <span class="va">gs</span>.knight.x <span class="op">=</span> nx
+  <span class="va">gs</span>.knight.y <span class="op">=</span> ny
+
+  <span class="cm">-- rotate sword clockwise by the movement direction</span>
+  <span class="fn">rotate_sword_for_move</span>(dx, dy)
+
+  <span class="cm">-- pick up items on landing tile</span>
+  <span class="fn">check_pickup</span>(nx, ny)
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">rotate_sword_for_move</span>(dx, dy)
+  <span class="cm">-- map movement direction to new sword facing</span>
+  <span class="cm">-- moving right → sword turns to face right → rotates CW</span>
+  <span class="kw">local</span> <span class="va">new_dir</span>
+  <span class="kw">if</span>     dx<span class="op">==</span><span class="nm">1</span>  <span class="kw">then</span> <span class="va">new_dir</span> <span class="op">=</span> <span class="nm">1</span>  <span class="cm">-- right</span>
+  <span class="kw">elseif</span> dx<span class="op">==</span><span class="op">-</span><span class="nm">1</span> <span class="kw">then</span> <span class="va">new_dir</span> <span class="op">=</span> <span class="nm">3</span>  <span class="cm">-- left</span>
+  <span class="kw">elseif</span> dy<span class="op">==</span><span class="op">-</span><span class="nm">1</span> <span class="kw">then</span> <span class="va">new_dir</span> <span class="op">=</span> <span class="nm">0</span>  <span class="cm">-- up</span>
+  <span class="kw">elseif</span> dy<span class="op">==</span><span class="nm">1</span>  <span class="kw">then</span> <span class="va">new_dir</span> <span class="op">=</span> <span class="nm">2</span>  <span class="cm">-- down</span>
+  <span class="kw">end</span>
+
+  <span class="va">gs</span>.sword.dir <span class="op">=</span> new_dir
+  <span class="kw">local</span> <span class="va">off</span> <span class="op">=</span> <span class="va">dir_offset</span>[new_dir]
+  <span class="va">gs</span>.sword.x <span class="op">=</span> <span class="va">gs</span>.knight.x <span class="op">+</span> <span class="va">off</span>[<span class="nm">1</span>]
+  <span class="va">gs</span>.sword.y <span class="op">=</span> <span class="va">gs</span>.knight.y <span class="op">+</span> <span class="va">off</span>[<span class="nm">2</span>]
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <h3>The swing: 180° clockwise arc</h3>
+  <p>When the player presses <kbd>X</kbd>, the sword sweeps 180° clockwise. Each tile in the arc is checked for enemies and hit in order. Damage decreases with distance.</p>
+
+  <div class="diagram">
+<span class="d-dim">  Sword facing RIGHT — swing sweeps clockwise through: RIGHT → DOWN-RIGHT → DOWN</span>
+
+<span class="d-gold">  [S]</span><span class="d-dim"> = sword start (facing right)</span>
+<span class="d-blue">  [A]</span><span class="d-dim"> = arc tiles visited during swing</span>
+<span class="d-gold">  [K]</span><span class="d-dim"> = knight position</span>
+
+<span class="d-dim">      col: 0   1   2   3   4</span>
+<span class="d-dim">  row 0: [  ] [  ] [  ] [  ] [  ]</span>
+<span class="d-dim">  row 1: [  ] [  ] [  ] [  ] [  ]</span>
+<span class="d-dim">  row 2: [  ] [</span><span class="d-gold">S </span><span class="d-dim">] [</span><span class="d-blue">→1</span><span class="d-dim">] [  ] [  ]</span>
+<span class="d-dim">  row 3: [  ] [</span><span class="d-gold">K </span><span class="d-dim">] [</span><span class="d-blue">↘2</span><span class="d-dim">] [  ] [  ]</span>
+<span class="d-dim">  row 4: [  ] [</span><span class="d-blue">↓3</span><span class="d-dim">] [  ] [  ] [  ]</span>
+
+<span class="d-dim">  Damage: 4 → 3 → 2 → 1 (per tile, -1 per enemy hit)</span>
+<span class="d-green">  Arc tiles 1,2,3 checked in order. First hit takes most damage.</span>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">swing.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="cm">-- arc offsets relative to knight, clockwise from current sword dir</span>
+<span class="cm">-- each entry is {dx, dy} visited in order during a 180° sweep</span>
+<span class="va">arc_tiles</span> <span class="op">=</span> {
+  [<span class="nm">0</span>] <span class="op">=</span> {{ <span class="nm">0</span>,<span class="op">-</span><span class="nm">1</span>}, { <span class="nm">1</span>,<span class="op">-</span><span class="nm">1</span>}, { <span class="nm">1</span>, <span class="nm">0</span>}},  <span class="cm">-- facing up → sweeps to right</span>
+  [<span class="nm">1</span>] <span class="op">=</span> {{ <span class="nm">1</span>, <span class="nm">0</span>}, { <span class="nm">1</span>, <span class="nm">1</span>}, { <span class="nm">0</span>, <span class="nm">1</span>}},  <span class="cm">-- facing right → sweeps to down</span>
+  [<span class="nm">2</span>] <span class="op">=</span> {{ <span class="nm">0</span>, <span class="nm">1</span>}, {<span class="op">-</span><span class="nm">1</span>, <span class="nm">1</span>}, {<span class="op">-</span><span class="nm">1</span>, <span class="nm">0</span>}},  <span class="cm">-- facing down → sweeps to left</span>
+  [<span class="nm">3</span>] <span class="op">=</span> {{<span class="op">-</span><span class="nm">1</span>, <span class="nm">0</span>}, {<span class="op">-</span><span class="nm">1</span>,<span class="op">-</span><span class="nm">1</span>}, { <span class="nm">0</span>,<span class="op">-</span><span class="nm">1</span>}},  <span class="cm">-- facing left → sweeps to up</span>
+}
+
+<span class="kw">function</span> <span class="fn">swing_sword</span>()
+  <span class="kw">local</span> <span class="va">base_dmg</span> <span class="op">=</span> <span class="nm">4</span>  <span class="cm">-- max damage at closest tile</span>
+  <span class="kw">local</span> <span class="va">arc</span> <span class="op">=</span> <span class="va">arc_tiles</span>[<span class="va">gs</span>.sword.dir]
+  <span class="kw">local</span> <span class="va">dmg</span> <span class="op">=</span> <span class="va">base_dmg</span>
+  <span class="kw">local</span> <span class="va">stopped</span> <span class="op">=</span> <span class="kw">false</span>
+
+  <span class="kw">for</span> <span class="va">i</span><span class="op">=</span><span class="nm">1</span>,<span class="nm">3</span> <span class="kw">do</span>
+    <span class="kw">local</span> <span class="va">tx</span> <span class="op">=</span> <span class="va">gs</span>.knight.x <span class="op">+</span> <span class="va">arc</span>[<span class="va">i</span>][<span class="nm">1</span>]
+    <span class="kw">local</span> <span class="va">ty</span> <span class="op">=</span> <span class="va">gs</span>.knight.y <span class="op">+</span> <span class="va">arc</span>[<span class="va">i</span>][<span class="nm">2</span>]
+
+    <span class="kw">if</span> <span class="fn">is_wall</span>(tx, ty) <span class="kw">then</span>
+      <span class="va">stopped</span> <span class="op">=</span> <span class="kw">true</span>
+      <span class="kw">break</span>  <span class="cm">-- wall stops the swing</span>
+    <span class="kw">end</span>
+
+    <span class="kw">local</span> <span class="va">e</span> <span class="op">=</span> <span class="fn">enemy_at</span>(tx, ty)
+    <span class="kw">if</span> <span class="va">e</span> <span class="kw">then</span>
+      <span class="fn">deal_damage</span>(<span class="va">e</span>, <span class="fn">max</span>(<span class="nm">1</span>, <span class="va">dmg</span>))
+      <span class="va">dmg</span> <span class="op">-=</span> <span class="nm">1</span>  <span class="cm">-- each hit reduces remaining damage</span>
+      <span class="cm">-- if enemy has high HP, check for stop</span>
+      <span class="kw">if</span> <span class="va">e</span>.hp <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">and</span> <span class="kw">not</span> <span class="va">gs</span>.skills.red_continue <span class="kw">then</span>
+        <span class="va">stopped</span> <span class="op">=</span> <span class="kw">true</span>
+        <span class="kw">break</span>
+      <span class="kw">end</span>
+    <span class="kw">end</span>
+
+    <span class="va">dmg</span> <span class="op">-=</span> <span class="nm">1</span>  <span class="cm">-- damage drops with distance</span>
+  <span class="kw">end</span>
+
+  <span class="cm">-- sword ends up at the last visited tile, facing that dir</span>
+  <span class="va">gs</span>.sword.dir <span class="op">=</span> (<span class="va">gs</span>.sword.dir <span class="op">+</span> <span class="nm">2</span>) <span class="op">%</span> <span class="nm">4</span>  <span class="cm">-- rotated 180°</span>
+  <span class="kw">local</span> <span class="va">off</span> <span class="op">=</span> <span class="va">dir_offset</span>[<span class="va">gs</span>.sword.dir]
+  <span class="va">gs</span>.sword.x <span class="op">=</span> <span class="va">gs</span>.knight.x <span class="op">+</span> <span class="va">off</span>[<span class="nm">1</span>]
+  <span class="va">gs</span>.sword.y <span class="op">=</span> <span class="va">gs</span>.knight.y <span class="op">+</span> <span class="va">off</span>[<span class="nm">2</span>]
+
+  <span class="cm">-- apply exhaustion drain</span>
+  <span class="va">gs</span>.drain <span class="op">=</span> <span class="nm">3</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <div class="callout tip">
+    <div class="callout-label">💡 Design insight</div>
+    The swing damage formula (4→3→2→1) rewards positioning the sword <em>close</em> to enemies. A knight who carefully maneuvers the sword next to a tough enemy before swinging deals maximum damage. This is the core tactical loop.
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 4: DUNGEON ──────── -->
+<section class="section" id="s4">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 04</p>
+  <h2>Dungeon Generation</h2>
+
+  <p>Each floor is a self-contained room. Clockwise Knight uses simple rectangular rooms with a border of wall tiles. As floors increase, room complexity grows: more enemies, more hazards, eventually reaching Karnoth.</p>
+
+  <h3>Tile system</h3>
+  <p>The map is a 2D array of tile IDs. Keep it simple — you only need a handful of tile types to start:</p>
+
+  <table>
+    <tr><th>ID</th><th>Type</th><th>Description</th></tr>
+    <tr><td><code>0</code></td><td>Wall</td><td>Impassable. Stops movement and sword swings.</td></tr>
+    <tr><td><code>1</code></td><td>Floor</td><td>Walkable empty tile.</td></tr>
+    <tr><td><code>2</code></td><td>Stairs Down</td><td>Advance to next floor. Appears once all enemies are defeated.</td></tr>
+    <tr><td><code>3</code></td><td>Door</td><td>Optional — locks room until enemies are cleared.</td></tr>
+  </table>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">dungeon.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="va">MAP_W</span>, <span class="va">MAP_H</span> <span class="op">=</span> <span class="nm">13</span>, <span class="nm">11</span>   <span class="cm">-- room dimensions in tiles</span>
+<span class="va">TILE_W</span>       <span class="op">=</span> <span class="nm">8</span>        <span class="cm">-- each tile = 8×8 pixels (PICO-8 sprite size)</span>
+
+<span class="kw">function</span> <span class="fn">new_floor</span>()
+  <span class="cm">-- build a simple rectangular room</span>
+  <span class="va">gs</span>.map <span class="op">=</span> {}
+  <span class="kw">for</span> <span class="va">y</span><span class="op">=</span><span class="nm">1</span>, <span class="va">MAP_H</span> <span class="kw">do</span>
+    <span class="va">gs</span>.map[<span class="va">y</span>] <span class="op">=</span> {}
+    <span class="kw">for</span> <span class="va">x</span><span class="op">=</span><span class="nm">1</span>, <span class="va">MAP_W</span> <span class="kw">do</span>
+      <span class="cm">-- border = wall, interior = floor</span>
+      <span class="kw">if</span> <span class="va">x</span><span class="op">==</span><span class="nm">1</span> <span class="kw">or</span> <span class="va">x</span><span class="op">==</span><span class="va">MAP_W</span> <span class="kw">or</span>
+         <span class="va">y</span><span class="op">==</span><span class="nm">1</span> <span class="kw">or</span> <span class="va">y</span><span class="op">==</span><span class="va">MAP_H</span> <span class="kw">then</span>
+        <span class="va">gs</span>.map[<span class="va">y</span>][<span class="va">x</span>] <span class="op">=</span> <span class="nm">0</span>  <span class="cm">-- wall</span>
+      <span class="kw">else</span>
+        <span class="va">gs</span>.map[<span class="va">y</span>][<span class="va">x</span>] <span class="op">=</span> <span class="nm">1</span>  <span class="cm">-- floor</span>
+      <span class="kw">end</span>
+    <span class="kw">end</span>
+  <span class="kw">end</span>
+
+  <span class="cm">-- optionally add interior pillars for variety</span>
+  <span class="fn">add_pillars</span>()
+
+  <span class="cm">-- place entities</span>
+  <span class="fn">init_knight</span>(<span class="nm">2</span>, <span class="nm">2</span>)
+  <span class="fn">spawn_enemies</span>()
+  <span class="fn">spawn_items</span>()
+
+  <span class="va">gs</span>.enemies <span class="op">=</span> {}
+  <span class="fn">spawn_enemies</span>()
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">add_pillars</span>()
+  <span class="cm">-- scatter random wall tiles inside for cover</span>
+  <span class="kw">local</span> <span class="va">count</span> <span class="op">=</span> <span class="fn">flr</span>(<span class="va">gs</span>.floor <span class="op">/</span> <span class="nm">2</span>)  <span class="cm">-- more pillars on deeper floors</span>
+  <span class="kw">for</span> <span class="va">i</span><span class="op">=</span><span class="nm">1</span>, <span class="va">count</span> <span class="kw">do</span>
+    <span class="kw">local</span> <span class="va">px</span> <span class="op">=</span> <span class="fn">flr</span>(<span class="fn">rnd</span>(<span class="va">MAP_W</span><span class="op">-</span><span class="nm">3</span>)) <span class="op">+</span> <span class="nm">2</span>  <span class="cm">-- avoid border</span>
+    <span class="kw">local</span> <span class="va">py</span> <span class="op">=</span> <span class="fn">flr</span>(<span class="fn">rnd</span>(<span class="va">MAP_H</span><span class="op">-</span><span class="nm">3</span>)) <span class="op">+</span> <span class="nm">2</span>
+    <span class="cm">-- don't overwrite the knight's start</span>
+    <span class="kw">if</span> <span class="fn">dist</span>(<span class="va">px</span>,<span class="va">py</span>,<span class="nm">2</span>,<span class="nm">2</span>) <span class="op">&gt;</span> <span class="nm">2</span> <span class="kw">then</span>
+      <span class="va">gs</span>.map[<span class="va">py</span>][<span class="va">px</span>] <span class="op">=</span> <span class="nm">0</span>
+    <span class="kw">end</span>
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">draw_map</span>()
+  <span class="kw">for</span> <span class="va">y</span><span class="op">=</span><span class="nm">1</span>, <span class="va">MAP_H</span> <span class="kw">do</span>
+    <span class="kw">for</span> <span class="va">x</span><span class="op">=</span><span class="nm">1</span>, <span class="va">MAP_W</span> <span class="kw">do</span>
+      <span class="kw">local</span> <span class="va">tile</span> <span class="op">=</span> <span class="va">gs</span>.map[<span class="va">y</span>][<span class="va">x</span>]
+      <span class="kw">local</span> <span class="va">px</span> <span class="op">=</span> (<span class="va">x</span><span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">4</span>  <span class="cm">-- +4 for left margin</span>
+      <span class="kw">local</span> <span class="va">py</span> <span class="op">=</span> (<span class="va">y</span><span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">12</span> <span class="cm">-- +12 for top HUD margin</span>
+      <span class="kw">if</span> <span class="va">tile</span> <span class="op">==</span> <span class="nm">0</span> <span class="kw">then</span>
+        <span class="fn">spr</span>(<span class="nm">1</span>, <span class="va">px</span>, <span class="va">py</span>)  <span class="cm">-- wall sprite</span>
+      <span class="kw">elseif</span> <span class="va">tile</span> <span class="op">==</span> <span class="nm">1</span> <span class="kw">then</span>
+        <span class="fn">spr</span>(<span class="nm">2</span>, <span class="va">px</span>, <span class="va">py</span>)  <span class="cm">-- floor sprite</span>
+      <span class="kw">elseif</span> <span class="va">tile</span> <span class="op">==</span> <span class="nm">2</span> <span class="kw">then</span>
+        <span class="fn">spr</span>(<span class="nm">3</span>, <span class="va">px</span>, <span class="va">py</span>)  <span class="cm">-- stairs sprite</span>
+      <span class="kw">end</span>
+    <span class="kw">end</span>
+  <span class="kw">end</span>
+<span class="kw">end</span></code></pre>
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 5: ENEMIES ──────── -->
+<section class="section" id="s5">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 05</p>
+  <h2>Enemy Types & AI</h2>
+
+  <p>Clockwise Knight features a cast of enemies that introduce new tactical challenges as you descend. All enemies share a common data structure but have different <strong>AI behaviors</strong>.</p>
+
+  <h3>Enemy data structure</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">enemies.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">make_enemy</span>(type, x, y)
+  <span class="kw">return</span> {
+    type  <span class="op">=</span> type,   <span class="cm">-- "slime","bat","mage","ogre","karnoth"…</span>
+    x<span class="op">=</span>x, y<span class="op">=</span>y,
+    hp    <span class="op">=</span> <span class="va">enemy_stats</span>[type].hp,
+    max_hp<span class="op">=</span> <span class="va">enemy_stats</span>[type].hp,
+    dmg   <span class="op">=</span> <span class="va">enemy_stats</span>[type].dmg,
+    spd   <span class="op">=</span> <span class="va">enemy_stats</span>[type].spd,   <span class="cm">-- moves every N turns</span>
+    timer <span class="op">=</span> <span class="nm">0</span>,
+    state <span class="op">=</span> <span class="st">"idle"</span>,
+  }
+<span class="kw">end</span>
+
+<span class="va">enemy_stats</span> <span class="op">=</span> {
+  slime  <span class="op">=</span> {hp<span class="op">=</span><span class="nm">2</span>, dmg<span class="op">=</span><span class="nm">1</span>, spd<span class="op">=</span><span class="nm">1</span>},
+  bat    <span class="op">=</span> {hp<span class="op">=</span><span class="nm">1</span>, dmg<span class="op">=</span><span class="nm">1</span>, spd<span class="op">=</span><span class="nm">1</span>},  <span class="cm">-- can flee</span>
+  ogre   <span class="op">=</span> {hp<span class="op">=</span><span class="nm">6</span>, dmg<span class="op">=</span><span class="nm">2</span>, spd<span class="op">=</span><span class="nm">2</span>},  <span class="cm">-- slow but tanky</span>
+  archer <span class="op">=</span> {hp<span class="op">=</span><span class="nm">2</span>, dmg<span class="op">=</span><span class="nm">1</span>, spd<span class="op">=</span><span class="nm">2</span>},  <span class="cm">-- shoots arrows</span>
+  mage   <span class="op">=</span> {hp<span class="op">=</span><span class="nm">2</span>, dmg<span class="op">=</span><span class="nm">2</span>, spd<span class="op">=</span><span class="nm">2</span>},  <span class="cm">-- fires projectiles</span>
+  roller <span class="op">=</span> {hp<span class="op">=</span><span class="nm">3</span>, dmg<span class="op">=</span><span class="nm">2</span>, spd<span class="op">=</span><span class="nm">1</span>},  <span class="cm">-- charges in a line</span>
+  karnoth<span class="op">=</span> {hp<span class="op">=</span><span class="nm">20</span>,dmg<span class="op">=</span><span class="nm">3</span>, spd<span class="op">=</span><span class="nm">1</span>},  <span class="cm">-- final boss</span>
+}</code></pre>
+  </div>
+
+  <h3>AI behaviors</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">ai.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">step_enemies</span>()
+  <span class="kw">for</span> <span class="va">e</span> <span class="kw">in</span> <span class="fn">all</span>(<span class="va">gs</span>.enemies) <span class="kw">do</span>
+    <span class="va">e</span>.timer <span class="op">+=</span> <span class="nm">1</span>
+    <span class="kw">if</span> <span class="va">e</span>.timer <span class="op">&gt;=</span> <span class="va">e</span>.spd <span class="kw">then</span>
+      <span class="va">e</span>.timer <span class="op">=</span> <span class="nm">0</span>
+      <span class="fn">ai_act</span>(<span class="va">e</span>)
+    <span class="kw">end</span>
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">ai_act</span>(<span class="va">e</span>)
+  <span class="kw">if</span>     <span class="va">e</span>.type <span class="op">==</span> <span class="st">"slime"</span>  <span class="kw">then</span> <span class="fn">ai_chase</span>(<span class="va">e</span>)
+  <span class="kw">elseif</span> <span class="va">e</span>.type <span class="op">==</span> <span class="st">"bat"</span>    <span class="kw">then</span> <span class="fn">ai_bat</span>(<span class="va">e</span>)
+  <span class="kw">elseif</span> <span class="va">e</span>.type <span class="op">==</span> <span class="st">"ogre"</span>   <span class="kw">then</span> <span class="fn">ai_chase</span>(<span class="va">e</span>)
+  <span class="kw">elseif</span> <span class="va">e</span>.type <span class="op">==</span> <span class="st">"archer"</span> <span class="kw">then</span> <span class="fn">ai_archer</span>(<span class="va">e</span>)
+  <span class="kw">elseif</span> <span class="va">e</span>.type <span class="op">==</span> <span class="st">"mage"</span>   <span class="kw">then</span> <span class="fn">ai_mage</span>(<span class="va">e</span>)
+  <span class="kw">elseif</span> <span class="va">e</span>.type <span class="op">==</span> <span class="st">"roller"</span> <span class="kw">then</span> <span class="fn">ai_roller</span>(<span class="va">e</span>)
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="cm">-- simple step-toward-player AI</span>
+<span class="kw">function</span> <span class="fn">ai_chase</span>(<span class="va">e</span>)
+  <span class="kw">local</span> <span class="va">dx</span> <span class="op">=</span> <span class="fn">sign</span>(<span class="va">gs</span>.knight.x <span class="op">-</span> <span class="va">e</span>.x)
+  <span class="kw">local</span> <span class="va">dy</span> <span class="op">=</span> <span class="fn">sign</span>(<span class="va">gs</span>.knight.y <span class="op">-</span> <span class="va">e</span>.y)
+
+  <span class="cm">-- prefer the axis with more distance</span>
+  <span class="kw">if</span> <span class="fn">abs</span>(<span class="va">gs</span>.knight.x<span class="op">-</span><span class="va">e</span>.x) <span class="op">&gt;</span> <span class="fn">abs</span>(<span class="va">gs</span>.knight.y<span class="op">-</span><span class="va">e</span>.y) <span class="kw">then</span>
+    <span class="kw">if</span> <span class="kw">not</span> <span class="fn">try_move_enemy</span>(<span class="va">e</span>, <span class="va">dx</span>, <span class="nm">0</span>) <span class="kw">then</span>
+      <span class="fn">try_move_enemy</span>(<span class="va">e</span>, <span class="nm">0</span>, <span class="va">dy</span>)
+    <span class="kw">end</span>
+  <span class="kw">else</span>
+    <span class="kw">if</span> <span class="kw">not</span> <span class="fn">try_move_enemy</span>(<span class="va">e</span>, <span class="nm">0</span>, <span class="va">dy</span>) <span class="kw">then</span>
+      <span class="fn">try_move_enemy</span>(<span class="va">e</span>, <span class="va">dx</span>, <span class="nm">0</span>)
+    <span class="kw">end</span>
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">try_move_enemy</span>(<span class="va">e</span>, dx, dy)
+  <span class="kw">local</span> <span class="va">nx</span>, <span class="va">ny</span> <span class="op">=</span> <span class="va">e</span>.x<span class="op">+</span>dx, <span class="va">e</span>.y<span class="op">+</span>dy
+  <span class="kw">if</span> <span class="fn">is_wall</span>(nx,ny) <span class="kw">or</span> <span class="fn">entity_at</span>(nx,ny) <span class="kw">then</span>
+    <span class="kw">return</span> <span class="kw">false</span>
+  <span class="kw">end</span>
+  <span class="cm">-- adjacent to knight? deal damage instead</span>
+  <span class="kw">if</span> nx<span class="op">==</span><span class="va">gs</span>.knight.x <span class="kw">and</span> ny<span class="op">==</span><span class="va">gs</span>.knight.y <span class="kw">then</span>
+    <span class="fn">hurt_knight</span>(<span class="va">e</span>.dmg)
+    <span class="kw">return</span> <span class="kw">true</span>
+  <span class="kw">end</span>
+  <span class="va">e</span>.x, <span class="va">e</span>.y <span class="op">=</span> nx, ny
+  <span class="kw">return</span> <span class="kw">true</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-label">⚠ Projectiles are real-time</div>
+    Mage projectiles move every frame, not every turn. Store them in a separate <code>gs.projectiles</code> list and update them in <code>_update()</code> independently of the turn system. This is what creates time pressure and makes ranged enemies threatening even in a turn-based game.
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 6: ORBS ──────── -->
+<section class="section" id="s6">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 06</p>
+  <h2>Orbs, Items & Exhaustion</h2>
+
+  <p>Orbs are consumable charges that power special abilities. They regenerate passively over turns — unless the knight is <strong>exhausted</strong>. Exhaustion is the primary resource cost of using your sword.</p>
+
+  <h3>The three orb types</h3>
+
+  <div class="orbs-grid">
+    <div class="orb-card">
+      <div class="orb-icon green">🟢</div>
+      <div>
+        <div class="orb-name">GREEN ORB</div>
+        <div class="orb-desc">Enables the <strong>roll</strong> action (hold C). Knight dashes one tile in any direction, passing through an adjacent enemy space.</div>
+      </div>
+    </div>
+    <div class="orb-card">
+      <div class="orb-icon red">🔴</div>
+      <div>
+        <div class="orb-name">RED ORB</div>
+        <div class="orb-desc">Lets the sword <strong>continue swinging</strong> even when blocked by a high-HP enemy. The swing arc passes through.</div>
+      </div>
+    </div>
+    <div class="orb-card">
+      <div class="orb-icon blue">🔵</div>
+      <div>
+        <div class="orb-name">BLUE ORB</div>
+        <div class="orb-desc">Fires a <strong>beam</strong> in the sword's current facing direction. Damage is real-time and travels until it hits a wall.</div>
+      </div>
+    </div>
+    <div class="orb-card">
+      <div class="orb-icon gold">⚙</div>
+      <div>
+        <div class="orb-name">ARMOR ORB</div>
+        <div class="orb-desc">From equipped armor — absorbs one hit. Recharges over turns. Using it costs 6 exhaustion turns.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Exhaustion system</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">orbs.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="va">ORB_REGEN_RATE</span> <span class="op">=</span> <span class="nm">3</span>   <span class="cm">-- orbs regenerate every 3 turns (when not drained)</span>
+<span class="va">SWING_DRAIN</span>    <span class="op">=</span> <span class="nm">3</span>   <span class="cm">-- swinging costs 3 exhaustion turns</span>
+<span class="va">ARMOR_DRAIN</span>    <span class="op">=</span> <span class="nm">6</span>   <span class="cm">-- using armor orb costs 6</span>
+
+<span class="kw">function</span> <span class="fn">tick_orb_regen</span>()
+  <span class="cm">-- no regen while exhausted</span>
+  <span class="kw">if</span> <span class="va">gs</span>.drain <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span> <span class="kw">return</span> <span class="kw">end</span>
+
+  <span class="va">gs</span>.regen_timer <span class="op">=</span> (<span class="va">gs</span>.regen_timer <span class="kw">or</span> <span class="nm">0</span>) <span class="op">+</span> <span class="nm">1</span>
+  <span class="kw">if</span> <span class="va">gs</span>.regen_timer <span class="op">&gt;=</span> <span class="va">ORB_REGEN_RATE</span> <span class="kw">then</span>
+    <span class="va">gs</span>.regen_timer <span class="op">=</span> <span class="nm">0</span>
+    <span class="cm">-- give one orb, up to the player's max</span>
+    <span class="fn">add_orb</span>()
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">add_orb</span>()
+  <span class="cm">-- fill green first, then red, then blue</span>
+  <span class="kw">local</span> <span class="va">o</span> <span class="op">=</span> <span class="va">gs</span>.orbs
+  <span class="kw">local</span> <span class="va">max_g</span> <span class="op">=</span> <span class="va">gs</span>.skills.extra_green <span class="kw">and</span> <span class="nm">2</span> <span class="kw">or</span> <span class="nm">1</span>
+  <span class="kw">if</span>     <span class="va">o</span>.green <span class="op">&lt;</span> <span class="va">max_g</span> <span class="kw">then</span> <span class="va">o</span>.green <span class="op">+=</span> <span class="nm">1</span>
+  <span class="kw">elseif</span> <span class="va">o</span>.red   <span class="op">&lt;</span> <span class="nm">1</span>      <span class="kw">then</span> <span class="va">o</span>.red   <span class="op">+=</span> <span class="nm">1</span>
+  <span class="kw">elseif</span> <span class="va">o</span>.blue  <span class="op">&lt;</span> <span class="nm">1</span>      <span class="kw">then</span> <span class="va">o</span>.blue  <span class="op">+=</span> <span class="nm">1</span>
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">draw_orbs</span>()
+  <span class="cm">-- draw exhaustion counter and orb pips in HUD</span>
+  <span class="kw">if</span> <span class="va">gs</span>.drain <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span>
+    <span class="fn">print</span>(<span class="st">"drain:"</span><span class="op">..</span><span class="va">gs</span>.drain, <span class="nm">2</span>, <span class="nm">120</span>, <span class="nm">8</span>)  <span class="cm">-- red text</span>
+  <span class="kw">end</span>
+  <span class="cm">-- draw colored circles for each orb</span>
+  <span class="kw">for</span> <span class="va">i</span><span class="op">=</span><span class="nm">1</span>, <span class="va">gs</span>.orbs.green <span class="kw">do</span>
+    <span class="fn">circfill</span>(<span class="nm">100</span><span class="op">+</span>(<span class="va">i</span><span class="op">-</span><span class="nm">1</span>)<span class="op">*</span><span class="nm">7</span>, <span class="nm">121</span>, <span class="nm">2</span>, <span class="nm">11</span>)  <span class="cm">-- color 11 = green</span>
+  <span class="kw">end</span>
+  <span class="kw">if</span> <span class="va">gs</span>.orbs.red  <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span> <span class="fn">circfill</span>(<span class="nm">115</span>, <span class="nm">121</span>, <span class="nm">2</span>, <span class="nm">8</span>) <span class="kw">end</span>  <span class="cm">-- red</span>
+  <span class="kw">if</span> <span class="va">gs</span>.orbs.blue <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span> <span class="fn">circfill</span>(<span class="nm">122</span>, <span class="nm">121</span>, <span class="nm">2</span>, <span class="nm">12</span>) <span class="kw">end</span> <span class="cm">-- blue</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <div class="callout mech">
+    <div class="callout-label">🎯 Exhaustion is the key tension</div>
+    The drain counter prevents the knight from spamming swings. After a swing, you can't regenerate orbs for 3 turns — so every sword swing is a commitment. This creates a beautiful rhythm: position carefully, swing decisively, then retreat while you recover.
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 7: XP & SKILLS ──────── -->
+<section class="section" id="s7">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 07</p>
+  <h2>XP, Day Loop & Skill Tree</h2>
+
+  <p>Each run costs exactly <strong>1 day</strong>. Whether you survive to floor 10 or die on floor 1, the day counter ticks up and you earn XP. Your <strong>final score is the fewest days</strong> it took to kill Karnoth.</p>
+
+  <div class="run-loop">
+    <div class="loop-node red">Die or Win</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node gold">+XP reward</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node">Skill Screen</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-node green">Day +1 → New Run</div>
+  </div>
+
+  <h3>The meta-progression loop</h3>
+  <p>Between runs, the player visits a <strong>skill upgrade screen</strong> where they can spend XP to lock or unlock skills. Skills can be both equipped <em>and</em> removed — letting you tailor your build for each attempt.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">skills.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="cm">-- All available skills with their XP costs</span>
+<span class="va">skill_defs</span> <span class="op">=</span> {
+  <span class="cm">-- TIER 1 (4 XP)</span>
+  {id<span class="op">=</span><span class="st">"start_green"</span>,  cost<span class="op">=</span><span class="nm">4</span>,  name<span class="op">=</span><span class="st">"Green Orb"</span>,     desc<span class="op">=</span><span class="st">"Start each run with 1 green orb"</span>},
+  {id<span class="op">=</span><span class="st">"extra_hp"</span>,      cost<span class="op">=</span><span class="nm">4</span>,  name<span class="op">=</span><span class="st">"+1 Max HP"</span>,      desc<span class="op">=</span><span class="st">"Knight starts with 6 HP"</span>},
+  {id<span class="op">=</span><span class="st">"map_reveal"</span>,    cost<span class="op">=</span><span class="nm">4</span>,  name<span class="op">=</span><span class="st">"Cartography"</span>,    desc<span class="op">=</span><span class="st">"Show floor number in HUD"</span>},
+
+  <span class="cm">-- TIER 2 (8 XP)</span>
+  {id<span class="op">=</span><span class="st">"less_drain"</span>,    cost<span class="op">=</span><span class="nm">8</span>,  name<span class="op">=</span><span class="st">"Swift Strike"</span>,   desc<span class="op">=</span><span class="st">"Swing drain reduced to 2"</span>},
+  {id<span class="op">=</span><span class="st">"red_continue"</span>,  cost<span class="op">=</span><span class="nm">8</span>,  name<span class="op">=</span><span class="st">"Red Orb"</span>,        desc<span class="op">=</span><span class="st">"Sword continues through high-HP enemies"</span>},
+  {id<span class="op">=</span><span class="st">"extra_green"</span>,   cost<span class="op">=</span><span class="nm">8</span>,  name<span class="op">=</span><span class="st">"Double Green"</span>,   desc<span class="op">=</span><span class="st">"Max 2 green orbs"</span>},
+  {id<span class="op">=</span><span class="st">"sword_swap"</span>,    cost<span class="op">=</span><span class="nm">8</span>,  name<span class="op">=</span><span class="st">"Sword Swap"</span>,     desc<span class="op">=</span><span class="st">"Swap knight/sword positions (no turn)"</span>},
+
+  <span class="cm">-- TIER 3 (16 XP)</span>
+  {id<span class="op">=</span><span class="st">"rapier"</span>,        cost<span class="op">=</span><span class="nm">16</span>, name<span class="op">=</span><span class="st">"Rapier"</span>,         desc<span class="op">=</span><span class="st">"Sword can be held still to stab forward"</span>},
+  {id<span class="op">=</span><span class="st">"rewind"</span>,         cost<span class="op">=</span><span class="nm">16</span>, name<span class="op">=</span><span class="st">"Rewind"</span>,         desc<span class="op">=</span><span class="st">"Deduct 3 days from final score"</span>},
+  {id<span class="op">=</span><span class="st">"min_damage"</span>,    cost<span class="op">=</span><span class="nm">16</span>, name<span class="op">=</span><span class="st">"Keen Edge"</span>,      desc<span class="op">=</span><span class="st">"Swing minimum damage = 2"</span>},
+}
+
+<span class="kw">function</span> <span class="fn">apply_skills</span>()
+  <span class="cm">-- called in _init() to set up run with chosen skills</span>
+  <span class="kw">if</span> <span class="va">gs</span>.skills.start_green <span class="kw">then</span>
+    <span class="va">gs</span>.orbs.green <span class="op">=</span> <span class="nm">1</span>
+  <span class="kw">end</span>
+  <span class="kw">if</span> <span class="va">gs</span>.skills.extra_hp <span class="kw">then</span>
+    <span class="va">gs</span>.knight.max_hp <span class="op">=</span> <span class="nm">6</span>
+    <span class="va">gs</span>.knight.hp     <span class="op">=</span> <span class="nm">6</span>
+  <span class="kw">end</span>
+  <span class="kw">if</span> <span class="va">gs</span>.skills.less_drain <span class="kw">then</span>
+    <span class="va">SWING_DRAIN</span> <span class="op">=</span> <span class="nm">2</span>
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">award_xp</span>()
+  <span class="cm">-- XP = number of floors reached + bonus for killing Karnoth</span>
+  <span class="kw">local</span> <span class="va">earned</span> <span class="op">=</span> <span class="va">gs</span>.floor <span class="op">*</span> <span class="nm">2</span>
+  <span class="kw">if</span> <span class="va">gs</span>.won <span class="kw">then</span> <span class="va">earned</span> <span class="op">+=</span> <span class="nm">10</span> <span class="kw">end</span>
+  <span class="va">gs</span>.xp <span class="op">+=</span> <span class="va">earned</span>
+  <span class="va">gs</span>.day <span class="op">+=</span> <span class="nm">1</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <div class="callout tip">
+    <div class="callout-label">💡 Score design</div>
+    Fewer days = better score. This means the meta-game pushes toward efficiency: do you take another run to unlock a skill that might help, or do you try to win now? Every skill purchase might be your last because spending XP now means one more day on your final count.
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 8: SPRITES ──────── -->
+<section class="section" id="s8">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 08</p>
+  <h2>Sprites & Visual Design</h2>
+
+  <p>PICO-8's sprite editor gives you a 128×128 sprite sheet divided into 8×8 tiles. Clockwise Knight uses a minimal pixel art style — everything is readable and distinct at tiny sizes.</p>
+
+  <h3>Recommended sprite layout</h3>
+
+  <table>
+    <tr><th>Index</th><th>Sprite</th><th>Notes</th></tr>
+    <tr><td><code>0</code></td><td>Empty / reserved</td><td>PICO-8 uses 0 as transparent</td></tr>
+    <tr><td><code>1</code></td><td>Wall tile</td><td>Dark stone, use color 5 (dark grey)</td></tr>
+    <tr><td><code>2</code></td><td>Floor tile</td><td>Subtle texture, color 1 (dark blue)</td></tr>
+    <tr><td><code>3</code></td><td>Stairs down</td><td>Arrow or portal, color 14 (pink)</td></tr>
+    <tr><td><code>4</code></td><td>Knight body</td><td>Your protagonist — use color 7 (white) + 9 (orange)</td></tr>
+    <tr><td><code>5</code></td><td>Sword</td><td>Simple blade shape, color 7 + 10 (yellow)</td></tr>
+    <tr><td><code>6–10</code></td><td>Enemies</td><td>Slime, bat, ogre, mage, roller</td></tr>
+    <tr><td><code>11</code></td><td>Karnoth (boss)</td><td>16×16 sprite (4 tiles combined)</td></tr>
+    <tr><td><code>16–20</code></td><td>Items / orbs</td><td>Green gem, red gem, armor, etc.</td></tr>
+    <tr><td><code>32+</code></td><td>Particles / effects</td><td>Blood drops, swing arc flashes</td></tr>
+  </table>
+
+  <h3>Drawing the knight and sword</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">draw.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">draw_entities</span>()
+  <span class="cm">-- draw sword first (behind knight visually)</span>
+  <span class="kw">local</span> <span class="va">sx</span> <span class="op">=</span> (<span class="va">gs</span>.sword.x<span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">4</span>
+  <span class="kw">local</span> <span class="va">sy</span> <span class="op">=</span> (<span class="va">gs</span>.sword.y<span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">12</span>
+
+  <span class="cm">-- rotate sword sprite based on direction</span>
+  <span class="kw">local</span> <span class="va">flip_x</span> <span class="op">=</span> <span class="va">gs</span>.sword.dir <span class="op">==</span> <span class="nm">3</span>  <span class="cm">-- flip when facing left</span>
+  <span class="kw">local</span> <span class="va">rot</span>    <span class="op">=</span> (<span class="va">gs</span>.sword.dir <span class="op">==</span> <span class="nm">1</span> <span class="kw">or</span> <span class="va">gs</span>.sword.dir <span class="op">==</span> <span class="nm">3</span>)
+  <span class="fn">spr</span>(<span class="nm">5</span>, <span class="va">sx</span>, <span class="va">sy</span>, <span class="nm">1</span>, <span class="nm">1</span>, <span class="va">flip_x</span>, rot)
+
+  <span class="cm">-- draw knight</span>
+  <span class="kw">local</span> <span class="va">kx</span> <span class="op">=</span> (<span class="va">gs</span>.knight.x<span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">4</span>
+  <span class="kw">local</span> <span class="va">ky</span> <span class="op">=</span> (<span class="va">gs</span>.knight.y<span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">12</span>
+  <span class="fn">spr</span>(<span class="nm">4</span>, <span class="va">kx</span>, <span class="va">ky</span>)
+
+  <span class="cm">-- draw swing arc flash when just swung</span>
+  <span class="kw">if</span> <span class="va">gs</span>.swing_flash <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span>
+    <span class="fn">draw_arc_flash</span>()
+    <span class="va">gs</span>.swing_flash <span class="op">-=</span> <span class="nm">1</span>
+  <span class="kw">end</span>
+
+  <span class="cm">-- draw enemies</span>
+  <span class="kw">for</span> <span class="va">e</span> <span class="kw">in</span> <span class="fn">all</span>(<span class="va">gs</span>.enemies) <span class="kw">do</span>
+    <span class="kw">local</span> <span class="va">ex</span> <span class="op">=</span> (<span class="va">e</span>.x<span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">4</span>
+    <span class="kw">local</span> <span class="va">ey</span> <span class="op">=</span> (<span class="va">e</span>.y<span class="op">-</span><span class="nm">1</span>) <span class="op">*</span> <span class="va">TILE_W</span> <span class="op">+</span> <span class="nm">12</span>
+    <span class="fn">spr</span>(<span class="va">enemy_sprite</span>[<span class="va">e</span>.type], <span class="va">ex</span>, <span class="va">ey</span>)
+    <span class="cm">-- HP bar below enemy</span>
+    <span class="fn">draw_hp_bar</span>(<span class="va">ex</span>, <span class="va">ey</span><span class="op">+</span><span class="nm">7</span>, <span class="va">e</span>.hp, <span class="va">e</span>.max_hp)
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">draw_hud</span>()
+  <span class="cm">-- top bar: floor + day</span>
+  <span class="fn">print</span>(<span class="st">"floor "</span><span class="op">..</span><span class="va">gs</span>.floor, <span class="nm">2</span>, <span class="nm">2</span>, <span class="nm">6</span>)
+  <span class="fn">print</span>(<span class="st">"day "</span><span class="op">..</span><span class="va">gs</span>.day, <span class="nm">90</span>, <span class="nm">2</span>, <span class="nm">6</span>)
+
+  <span class="cm">-- HP hearts</span>
+  <span class="kw">for</span> <span class="va">i</span><span class="op">=</span><span class="nm">1</span>, <span class="va">gs</span>.knight.max_hp <span class="kw">do</span>
+    <span class="kw">local</span> <span class="va">col</span> <span class="op">=</span> <span class="va">i</span> <span class="op">&lt;=</span> <span class="va">gs</span>.knight.hp <span class="kw">and</span> <span class="nm">8</span> <span class="kw">or</span> <span class="nm">2</span>  <span class="cm">-- red full, dk red empty</span>
+    <span class="fn">print</span>(<span class="st">"♥"</span>, <span class="nm">2</span><span class="op">+</span>(<span class="va">i</span><span class="op">-</span><span class="nm">1</span>)<span class="op">*</span><span class="nm">7</span>, <span class="nm">120</span>, <span class="va">col</span>)
+  <span class="kw">end</span>
+
+  <span class="cm">-- drain counter (bottom right)</span>
+  <span class="fn">draw_orbs</span>()
+<span class="kw">end</span></code></pre>
+  </div>
+</div>
+</section>
+
+<!-- ──────── SECTION 9: POLISH ──────── -->
+<section class="section" id="s9">
+<div class="wrapper">
+  <p class="section-eyebrow">Section 09</p>
+  <h2>Polish, Effects & Final Touches</h2>
+
+  <p>The difference between a prototype and a satisfying game is juice. These finishing touches — screen shake, particles, sound — take only a few dozen lines but dramatically improve how the game feels.</p>
+
+  <h3>Screen shake</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">effects.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="va">shake_t</span> <span class="op">=</span> <span class="nm">0</span>
+
+<span class="kw">function</span> <span class="fn">add_shake</span>(amount)
+  <span class="va">shake_t</span> <span class="op">=</span> <span class="fn">max</span>(<span class="va">shake_t</span>, amount)
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">apply_shake</span>()
+  <span class="kw">if</span> <span class="va">shake_t</span> <span class="op">&gt;</span> <span class="nm">0</span> <span class="kw">then</span>
+    <span class="kw">local</span> <span class="va">sx</span> <span class="op">=</span> <span class="fn">flr</span>(<span class="fn">rnd</span>(<span class="va">shake_t</span><span class="op">*</span><span class="nm">2</span>))<span class="op">-</span><span class="va">shake_t</span>
+    <span class="kw">local</span> <span class="va">sy</span> <span class="op">=</span> <span class="fn">flr</span>(<span class="fn">rnd</span>(<span class="va">shake_t</span><span class="op">*</span><span class="nm">2</span>))<span class="op">-</span><span class="va">shake_t</span>
+    <span class="fn">camera</span>(<span class="va">sx</span>, <span class="va">sy</span>)
+    <span class="va">shake_t</span> <span class="op">-=</span> <span class="nm">1</span>
+  <span class="kw">else</span>
+    <span class="fn">camera</span>(<span class="nm">0</span>, <span class="nm">0</span>)
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="cm">-- call in _draw() before drawing anything:</span>
+<span class="cm">-- apply_shake()</span></code></pre>
+  </div>
+
+  <h3>Damage particles (blood drops)</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">particles.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="va">particles</span> <span class="op">=</span> {}
+
+<span class="kw">function</span> <span class="fn">spawn_particle</span>(x, y, col)
+  <span class="fn">add</span>(<span class="va">particles</span>, {
+    x<span class="op">=</span>x, y<span class="op">=</span>y,
+    vx<span class="op">=</span><span class="fn">rnd</span>(<span class="nm">2</span>)<span class="op">-</span><span class="nm">1</span>,
+    vy<span class="op">=</span><span class="fn">rnd</span>(<span class="nm">2</span>)<span class="op">-</span><span class="nm">2</span>,
+    col<span class="op">=</span>col <span class="kw">or</span> <span class="nm">8</span>,
+    life<span class="op">=</span><span class="nm">8</span>
+  })
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">update_particles</span>()
+  <span class="kw">for</span> <span class="va">p</span> <span class="kw">in</span> <span class="fn">all</span>(<span class="va">particles</span>) <span class="kw">do</span>
+    <span class="va">p</span>.x <span class="op">+=</span> <span class="va">p</span>.vx
+    <span class="va">p</span>.y <span class="op">+=</span> <span class="va">p</span>.vy
+    <span class="va">p</span>.vy <span class="op">+=</span> <span class="nm">0.3</span>  <span class="cm">-- gravity</span>
+    <span class="va">p</span>.life <span class="op">-=</span> <span class="nm">1</span>
+    <span class="kw">if</span> <span class="va">p</span>.life <span class="op">&lt;=</span> <span class="nm">0</span> <span class="kw">then</span> <span class="fn">del</span>(<span class="va">particles</span>, <span class="va">p</span>) <span class="kw">end</span>
+  <span class="kw">end</span>
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">draw_particles</span>()
+  <span class="kw">for</span> <span class="va">p</span> <span class="kw">in</span> <span class="fn">all</span>(<span class="va">particles</span>) <span class="kw">do</span>
+    <span class="fn">pset</span>(<span class="va">p</span>.x, <span class="va">p</span>.y, <span class="va">p</span>.col)
+  <span class="kw">end</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <h3>Sound design in PICO-8</h3>
+  <p>Use the SFX editor (press F5 in PICO-8) to compose sounds. Assign them to these moments:</p>
+  <table>
+    <tr><th>SFX #</th><th>Event</th><th>Suggested Style</th></tr>
+    <tr><td><code>0</code></td><td>Sword swing</td><td>Short metallic whoosh — mid freq, fast decay</td></tr>
+    <tr><td><code>1</code></td><td>Enemy hit</td><td>Punchy thud — noise channel, very short</td></tr>
+    <tr><td><code>2</code></td><td>Knight hurt</td><td>Low grunt — slower decay, pitch drop</td></tr>
+    <tr><td><code>3</code></td><td>Enemy dies</td><td>Pop or crunch — brief, satisfying</td></tr>
+    <tr><td><code>4</code></td><td>Stairs / floor clear</td><td>Ascending arp — triumphant, short</td></tr>
+    <tr><td><code>5</code></td><td>Orb collected</td><td>Crystal chime — high pitch, short</td></tr>
+    <tr><td><code>6</code></td><td>Knight dies</td><td>Slower descending phrase — dejected</td></tr>
+    <tr><td><code>7</code></td><td>Karnoth defeated</td><td>Fanfare arp — your victory jingle!</td></tr>
+  </table>
+
+  <h3>Putting it all together: the complete _draw()</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">draw_final.lua</span>
+      <span class="code-lang">Lua</span>
+    </div>
+    <pre><code><span class="kw">function</span> <span class="fn">_draw</span>()
+  <span class="fn">cls</span>(<span class="nm">0</span>)
+  <span class="fn">apply_shake</span>()      <span class="cm">-- offset camera if shaking</span>
+
+  <span class="kw">if</span> <span class="va">gs</span>.screen <span class="op">==</span> <span class="st">"game"</span> <span class="kw">then</span>
+    <span class="fn">draw_map</span>()
+    <span class="fn">draw_items</span>()
+    <span class="fn">draw_entities</span>()   <span class="cm">-- sword, knight, enemies</span>
+    <span class="fn">draw_projectiles</span>()
+    <span class="fn">draw_particles</span>()
+    <span class="fn">draw_hud</span>()        <span class="cm">-- HP, orbs, drain, floor, day</span>
+
+  <span class="kw">elseif</span> <span class="va">gs</span>.screen <span class="op">==</span> <span class="st">"skill"</span> <span class="kw">then</span>
+    <span class="fn">draw_skill_screen</span>()
+
+  <span class="kw">elseif</span> <span class="va">gs</span>.screen <span class="op">==</span> <span class="st">"death"</span> <span class="kw">then</span>
+    <span class="fn">draw_death_screen</span>()
+
+  <span class="kw">elseif</span> <span class="va">gs</span>.screen <span class="op">==</span> <span class="st">"win"</span> <span class="kw">then</span>
+    <span class="fn">draw_win_screen</span>()
+  <span class="kw">end</span>
+<span class="kw">end</span></code></pre>
+  </div>
+
+  <h3>Development milestones</h3>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">✓</div>
+      <div class="step-title">Milestone 1 — Proof of concept</div>
+      <p>Knight moves on a grid. Sword follows and rotates. Pressing X swings 180°. You can hit a dummy enemy.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">✓</div>
+      <div class="step-title">Milestone 2 — Core loop</div>
+      <p>Enemies move and attack. HP and death work. Stairs spawn when floor is cleared. New floor generates.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">✓</div>
+      <div class="step-title">Milestone 3 — Orbs & Exhaustion</div>
+      <p>Green orb enables roll. Red orb enables arc continuation. Drain counter prevents spam. Orbs regenerate.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">✓</div>
+      <div class="step-title">Milestone 4 — Meta-progression</div>
+      <p>XP awards on run end. Skill screen appears between days. At least 4 skills purchasable. Day counter tracks score.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">✓</div>
+      <div class="step-title">Milestone 5 — Full game</div>
+      <p>All enemy types including Karnoth. Items on floors. Sound effects. Screen shake. Win condition. Death screen.</p>
+    </div>
+  </div>
+
+  <div class="callout tip">
+    <div class="callout-label">💡 Playtesting advice</div>
+    The hardest thing to balance is the damage formula. If swings always one-shot enemies, positioning doesn't matter. If enemies take too many hits, exhaustion becomes punishing. Aim for slimes dying in 1 good swing, ogres needing 2–3, and Karnoth requiring real strategy.
+  </div>
+
+  <div class="callout info">
+    <div class="callout-label">📦 Play the original</div>
+    The original Clockwise Knight by benjamin_soule is playable at <a href="https://www.lexaloffle.com/bbs/?pid=175331" style="color:var(--gold)">lexaloffle.com/bbs/?pid=175331</a>. Study how each mechanic feels in play — the best reference for tuning your own version.
+  </div>
+</div>
+</section>
+
+</main>
+
+<!-- ═══════════════════════ FOOTER ════════════════════ -->
+<footer>
+  <p>
+    Clockwise Knight created by
+    <a href="https://www.lexaloffle.com/bbs/?uid=9308">benjamin_soule</a>
+    · Tutorial for educational and reference purposes only
+  </p>
+  <p style="margin-top:.5rem">
+    Built for PICO-8 — <a href="https://www.lexaloffle.com/pico-8.php">lexaloffle.com/pico-8.php</a>
+  </p>
+</footer>
+
+</body>
+</html>
